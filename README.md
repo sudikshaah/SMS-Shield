@@ -197,16 +197,21 @@ AI-proj-3rd-sem/
    pip install -r requirements.txt
    ```
 
-4. **Verify environment installation:**
+4. **Train the ML model (if `models/spam_pipeline.joblib` is not present):**
    ```bash
-   pytest tests/
+   python -m src.models.train
    ```
 
-5. **Run the local development server:**
+5. **Verify environment and tests:**
+   ```bash
+   pytest tests/ -v
+   ```
+
+6. **Run the local development server:**
    ```bash
    python app.py
    ```
-   Open your browser and navigate to `http://127.0.0.1:5000/`.
+   Open your browser and navigate to `http://127.0.0.1:5000/` (do not open `templates/index.html` directly via `file://`, because Flask resolves Jinja2 `url_for('static', ...)` asset URLs).
 
 ---
 
@@ -231,6 +236,8 @@ To explore the detailed design, team responsibilities, and technical standards, 
 15. [Viva Preparation](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/docs/15-viva-preparation.md) - Sample academic viva questions and technical explanations.
 16. [Glossary](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/docs/16-glossary.md) - Clear explanations of key NLP and ML terminology.
 17. [Decisions & Assumptions](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/docs/17-decisions-and-assumptions.md) - Confirmed vs. proposed architectural choices.
+18. [ML-to-Backend Handover](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/docs/ML-HANDOVER.md) - Model artifact, `src/predict.py` signatures, and integration guide.
+19. [Project Status](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/docs/PROJECT_STATUS.md) - Verified status matrix and model evaluation metrics.
 
 ---
 

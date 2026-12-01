@@ -1,0 +1,206 @@
+{
+  "pipeline_version": "2.0.0",
+  "trained_at": "2026-12-01T12:39:05Z",
+  "selected_model": "Logistic Regression (Balanced, C=1.0)",
+  "selection_criterion": "Strict 5-fold Stratified CV on X_train (cv_mean_f1, tie-break cv_mean_precision)",
+  "classifier_class": "LogisticRegression",
+  "vectorizer": "FeatureUnion(word_tfidf(1,2, vocab=5000) + char_wb(3,5, vocab=5000))",
+  "dataset": "UCI SMS Spam (5171 unique / 5574 raw) + 100 supplemental",
+  "test_split": "Train (4236) / UCI stratified test (1035)",
+  "random_state": 42,
+  "data_preparation": {
+    "dataset_path": "SMSSpamCollection",
+    "raw_rows": 5574,
+    "excluded_invalid_rows": 0,
+    "duplicates_removed": 403,
+    "prepared_rows": 5171,
+    "ham_count": 4518,
+    "spam_count": 653
+  },
+  "supplemental_data": {
+    "dataset": "modern_sms_supplement.csv",
+    "rows_added": 100,
+    "ham_count": 50,
+    "spam_count": 50
+  },
+  "metrics": {
+    "accuracy": 0.9874,
+    "precision": 0.9609,
+    "recall": 0.9389,
+    "f1_score": 0.9498,
+    "confusion_matrix": {
+      "tn": 899,
+      "fp": 5,
+      "fn": 8,
+      "tp": 123
+    }
+  },
+  "real_world_eval": {
+    "eval_dataset": "real_world_sms_eval.csv",
+    "total_messages": 40,
+    "accuracy": 0.875,
+    "precision": 0.8,
+    "recall": 1.0,
+    "f1_score": 0.8889,
+    "confusion_matrix": {
+      "tn": 15,
+      "fp": 5,
+      "fn": 0,
+      "tp": 20
+    },
+    "by_category": {
+      "banking_alert": {
+        "expected_label": "ham",
+        "correct": 1,
+        "total": 5,
+        "accuracy": 0.2
+      },
+      "cashback": {
+        "expected_label": "spam",
+        "correct": 5,
+        "total": 5,
+        "accuracy": 1.0
+      },
+      "delivery": {
+        "expected_label": "ham",
+        "correct": 4,
+        "total": 5,
+        "accuracy": 0.8
+      },
+      "lottery": {
+        "expected_label": "spam",
+        "correct": 5,
+        "total": 5,
+        "accuracy": 1.0
+      },
+      "otp": {
+        "expected_label": "ham",
+        "correct": 5,
+        "total": 5,
+        "accuracy": 1.0
+      },
+      "personal": {
+        "expected_label": "ham",
+        "correct": 5,
+        "total": 5,
+        "accuracy": 1.0
+      },
+      "phishing": {
+        "expected_label": "spam",
+        "correct": 5,
+        "total": 5,
+        "accuracy": 1.0
+      },
+      "promotional": {
+        "expected_label": "spam",
+        "correct": 5,
+        "total": 5,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "model_comparison": [
+    {
+      "model_name": "DummyClassifier (Most Frequent)",
+      "cv_mean_accuracy": 0.865,
+      "cv_mean_precision": 0.0,
+      "cv_mean_recall": 0.0,
+      "cv_mean_f1": 0.0,
+      "accuracy": 0.8734,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "confusion_matrix": {
+        "tn": 904,
+        "fp": 0,
+        "fn": 131,
+        "tp": 0
+      }
+    },
+    {
+      "model_name": "Multinomial Naive Bayes (alpha=0.5)",
+      "cv_mean_accuracy": 0.9745,
+      "cv_mean_precision": 0.8806,
+      "cv_mean_recall": 0.9387,
+      "cv_mean_f1": 0.9087,
+      "accuracy": 0.9787,
+      "precision": 0.8921,
+      "recall": 0.9466,
+      "f1_score": 0.9185,
+      "confusion_matrix": {
+        "tn": 889,
+        "fp": 15,
+        "fn": 7,
+        "tp": 124
+      }
+    },
+    {
+      "model_name": "Multinomial Naive Bayes (alpha=1.0)",
+      "cv_mean_accuracy": 0.9783,
+      "cv_mean_precision": 0.911,
+      "cv_mean_recall": 0.93,
+      "cv_mean_f1": 0.9204,
+      "accuracy": 0.9778,
+      "precision": 0.9091,
+      "recall": 0.916,
+      "f1_score": 0.9125,
+      "confusion_matrix": {
+        "tn": 892,
+        "fp": 12,
+        "fn": 11,
+        "tp": 120
+      }
+    },
+    {
+      "model_name": "Logistic Regression (Unweighted, C=1.0)",
+      "cv_mean_accuracy": 0.9773,
+      "cv_mean_precision": 0.972,
+      "cv_mean_recall": 0.8566,
+      "cv_mean_f1": 0.9105,
+      "accuracy": 0.9807,
+      "precision": 0.9912,
+      "recall": 0.855,
+      "f1_score": 0.918,
+      "confusion_matrix": {
+        "tn": 903,
+        "fp": 1,
+        "fn": 19,
+        "tp": 112
+      }
+    },
+    {
+      "model_name": "Logistic Regression (Unweighted, C=2.0)",
+      "cv_mean_accuracy": 0.9814,
+      "cv_mean_precision": 0.9713,
+      "cv_mean_recall": 0.8881,
+      "cv_mean_f1": 0.9276,
+      "accuracy": 0.9855,
+      "precision": 1.0,
+      "recall": 0.8855,
+      "f1_score": 0.9393,
+      "confusion_matrix": {
+        "tn": 904,
+        "fp": 0,
+        "fn": 15,
+        "tp": 116
+      }
+    },
+    {
+      "model_name": "Logistic Regression (Balanced, C=1.0)",
+      "cv_mean_accuracy": 0.9806,
+      "cv_mean_precision": 0.9143,
+      "cv_mean_recall": 0.9458,
+      "cv_mean_f1": 0.9297,
+      "accuracy": 0.9874,
+      "precision": 0.9609,
+      "recall": 0.9389,
+      "f1_score": 0.9498,
+      "confusion_matrix": {
+        "tn": 899,
+        "fp": 5,
+        "fn": 8,
+        "tp": 123
+      }
+    }
+  ]
+}

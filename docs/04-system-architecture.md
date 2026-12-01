@@ -1,6 +1,6 @@
 # 04. System Architecture & Workflows
 
-> **Document Status:** `PROPOSED` Baseline  
+> **Document Status:** `VERIFIED` (Implemented & Integrated)  
 > **Project ID:** NLP-04  
 > **Product Working Title:** SMS Shield  
 > **Architect:** M1 (Project Lead)  
@@ -72,13 +72,13 @@ graph TD
 
 | Component | Module Path | Primary Responsibility | Owned By |
 | :--- | :--- | :--- | :--- |
-| **Web Server & Routing** | `app.py`, `src/api/routes.py` | Initializes Flask app, serves HTML templates, maps endpoints, handles global HTTP errors. | **M4 (Backend)** |
-| **Request & File Validation** | `src/utils/validators.py` | Sanitizes string inputs, checks MIME types and file size boundaries, prevents path traversal. | **M4 (Backend)** |
-| **Text Preprocessing** | `src/nlp/preprocessor.py` | Executes regex scrubbing, URL masking, lowercasing, negation preservation, and stopword filtering. | **M2 (NLP)** |
-| **Feature Extraction & ML** | `src/models/classifier.py` | Houses pipeline loading, vector transformation, class probability generation, and metrics evaluation. | **M3 (ML)** |
-| **Model Persistence** | `src/models/train.py` | Offline script to execute stratified train-test split, fit vectorizer, train models, and serialize to `models/*.joblib`. | **M3 (ML)** |
-| **Analytics Engine** | `src/analytics/engine.py` | Computes corpus-level metrics (class distribution, word lengths, n-gram frequencies) for dashboard display. | **M1 (Lead)** |
-| **Client UI & Visuals** | `templates/index.html`, `static/js/app.js` | Captures user inputs, makes async fetch requests, handles loading spinners, and dynamically draws Chart.js graphs. | **M5 (Frontend)** |
+| **Web Server & Routing** | `app.py`, `src/api/routes.py`, `src/api/model_service.py` | Initializes Flask app, serves HTML templates, maps endpoints, loads pipeline once at startup. | **M4 (Backend)** |
+| **Request & File Validation** | `src/api/validators.py`, `src/utils/csv_utils.py`, `src/utils/file_utils.py` | Sanitizes string inputs, handles formula-safe CSV parsing/export, manages TTL downloads. | **M4 (Backend)** |
+| **Text Preprocessing** | `src/nlp/preprocess.py` | Executes HTML unescaping, lowercasing, URL/email/currency/phone/number masking, negation preservation, and stopword filtering. | **M2 (NLP)** |
+| **Feature Extraction & ML** | `src/predict.py`, `src/models/predict.py`, `src/models/evaluate.py` | Loads unified `models/spam_pipeline.joblib`, runs single & vectorized batch inference, computes binary metrics. | **M3 (ML)** |
+| **Model Persistence** | `src/models/train.py` | Offline script to deduplicate, run stratified 80/20 split, fit pipeline on `X_train` only, and serialize `models/spam_pipeline.joblib` + `models/metrics_summary.json`. | **M3 (ML)** |
+| **Analytics Engine** | `src/analytics/engine.py` | Computes corpus-level metrics separately from runtime user prediction counts. | **M1 (Lead)** |
+| **Client UI & Visuals** | `templates/index.html`, `static/css/style.css`, `static/js/app.js` | Lavender Dream dashboard capturing inputs, making async fetch requests, and rendering Chart.js graphs. | **M5 (Frontend)** |
 
 ---
 

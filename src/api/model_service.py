@@ -1,80 +1,113 @@
-"""Loads M2 preprocessing/vectorizer and M3's trained classifier.
+"""Loads the unified SMS Shield ML pipeline and training metadata.
 
-Expected files:
-  src/nlp/preprocess.py       (M2)
-  models/vectorizer.pkl       (M2)
-  models/spam_model.joblib    (M3; filename can be overridden by env var)
+Uses ``src.predict`` (``models/spam_pipeline.joblib`` and
+``models/metrics_summary.json``). Paths may be overridden with
+``SMS_MODEL_PATH`` and ``SMS_METRICS_PATH`` environment variables.
 
-No training happens here. The loaded estimator is read-only during requests.
+No training happens here; the loaded pipeline is read-only during requests.
 """
+
+from __future__ import annotations
+
 import os
 from pathlib import Path
-import joblib
+from typing import Any, Sequence
 
-ROOT = Path(__file__).resolve().parents[2]
-VECTORIZER_PATH = Path(os.getenv("SMS_VECTORIZER_PATH", ROOT / "models" / "vectorizer.pkl"))
-MODEL_PATH = Path(os.getenv("SMS_MODEL_PATH", ROOT / "models" / "spam_model.joblib"))
+from src.models.predict import (
+    DEFAULT_METRICS_PATH,
+    DEFAULT_PIPELINE_PATH,
+    load_model,
+    load_model_metadata,
+    predict_batch,
+    predict_sms,
+)
 
-_vectorizer = None
-_model = None
-_preprocess = None
-_load_error = None
+MODEL_PATH = Path(os.getenv("SMS_MODEL_PATH", DEFAULT_PIPELINE_PATH))
+METRICS_PATH = Path(os.getenv("SMS_METRICS_PATH", DEFAULT_METRICS_PATH))
 
-def load_artifacts():
-    global _vectorizer, _model, _preprocess, _load_error
+_pipeline: Any = None
+_metadata: dict[str, Any] | None = None
+_load_error: str | None = None
+
+
+def load_artifacts() -> None:
+    """Load the persisted Scikit-learn pipeline and metadata JSON into memory."""
+    global _pipeline, _metadata, _load_error
     try:
-        from src.nlp.preprocess import preprocess
-        if not VECTORIZER_PATH.is_file():
-            raise FileNotFoundError(f"Vectorizer not found: {VECTORIZER_PATH}")
-        if not MODEL_PATH.is_file():
-            raise FileNotFoundError(f"Trained model not found: {MODEL_PATH}")
-        vectorizer = joblib.load(VECTORIZER_PATH)
-        model = joblib.load(MODEL_PATH)
-        if not callable(getattr(vectorizer, "transform", None)):
-            raise TypeError("Loaded vectorizer does not provide transform().")
-        if not callable(getattr(model, "predict", None)):
-            raise TypeError("Loaded model does not provide predict().")
-        _vectorizer, _model, _preprocess = vectorizer, model, preprocess
+        pipeline = load_model(MODEL_PATH)
+        metadata: dict[str, Any] | None = None
+        if METRICS_PATH.is_file():
+            metadata = load_model_metadata(METRICS_PATH)
+        _pipeline = pipeline
+        _metadata = metadata
         _load_error = None
     except Exception as exc:
-        _vectorizer = _model = _preprocess = None
+        _pipeline = None
+        _metadata = None
         _load_error = str(exc)
         raise
 
-def model_ready():
-    return _model is not None and _vectorizer is not None and _preprocess is not None
 
-def model_status():
+def model_ready() -> bool:
+    """Return True when the inference pipeline is loaded in memory."""
+    return _pipeline is not None
+
+
+def _resolve_model_name() -> str | None:
+    if _pipeline is None:
+        return None
+    if _metadata and _metadata.get("selected_model"):
+        return str(_metadata["selected_model"])
+    named_steps = getattr(_pipeline, "named_steps", None)
+    if isinstance(named_steps, dict) and "classifier" in named_steps:
+        return type(named_steps["classifier"]).__name__
+    return type(_pipeline).__name__
+
+
+def model_status() -> dict[str, Any]:
+    """Return health status details for ``GET /api/health``."""
     return {
         "model_loaded": model_ready(),
-        "model_name": type(_model).__name__ if _model is not None else None,
+        "model_name": _resolve_model_name(),
         "error": _load_error,
     }
 
-def predict_text(original_text):
+
+def model_info() -> dict[str, Any]:
+    """Return model configuration and evaluation metrics for ``GET /api/model-info``."""
+    if not model_ready():
+        raise RuntimeError(_load_error or "Model pipeline is not loaded.")
+    meta = dict(_metadata) if _metadata else {}
+    return {
+        "model": meta.get("selected_model") or _resolve_model_name(),
+        "classifier_class": meta.get("classifier_class"),
+        "vectorizer": meta.get("vectorizer", "TfidfVectorizer"),
+        "dataset": meta.get("dataset", "UCI SMS Spam Collection"),
+        "test_split": meta.get("test_split", "80% train / 20% stratified test"),
+        "trained_at": meta.get("trained_at"),
+        "pipeline_version": meta.get("pipeline_version", "1.0.0"),
+        "metrics": meta.get("metrics", {}),
+        "model_comparison": meta.get("model_comparison", []),
+    }
+
+
+def predict_text(original_text: str) -> dict[str, Any]:
+    """Classify a single SMS text using the preloaded pipeline."""
     if not model_ready():
         raise RuntimeError(_load_error or "Model artifacts are not loaded.")
-    cleaned = _preprocess(original_text)
-    features = _vectorizer.transform([cleaned])
-    prediction = int(_model.predict(features)[0])
-    if prediction not in (0, 1):
-        raise ValueError(f"Unexpected model class: {prediction!r}; expected 0 or 1.")
-    label = "SPAM" if prediction == 1 else "HAM"
+    result = predict_sms(original_text, model=_pipeline)
+    if _metadata and _metadata.get("selected_model"):
+        result["model"] = _metadata["selected_model"]
+    return result
 
-    probabilities = None
-    confidence = None
-    if callable(getattr(_model, "predict_proba", None)):
-        raw = _model.predict_proba(features)[0]
-        classes = list(getattr(_model, "classes_", []))
-        probabilities = {}
-        for class_value, probability in zip(classes, raw):
-            key = "spam" if int(class_value) == 1 else "ham" if int(class_value) == 0 else str(class_value)
-            probabilities[key] = round(float(probability), 6)
-        confidence = round(float(max(raw)), 6)
-    return {
-        "original_text": original_text,
-        "cleaned_text": cleaned,
-        "label": label,
-        "confidence": confidence,
-        "probabilities": probabilities,
-    }
+
+def predict_texts_batch(messages: Sequence[object]) -> list[dict[str, Any]]:
+    """Classify a batch of SMS messages in one vectorized inference call."""
+    if not model_ready():
+        raise RuntimeError(_load_error or "Model artifacts are not loaded.")
+    results = predict_batch(messages, model=_pipeline)
+    selected_name = _metadata.get("selected_model") if _metadata else None
+    if selected_name:
+        for row in results:
+            row["model"] = selected_name
+    return results

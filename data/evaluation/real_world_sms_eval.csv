@@ -1,0 +1,41 @@
+category,label,message,rationale
+otp,ham,"482910 is your Zomato login OTP. Valid for 10 minutes. Do not share it with anyone.",Transactional login verification OTP (no marketing/phishing link)
+otp,ham,"Use 739104 as your verification code to sign in to Amazon. Never share this OTP.",Transactional account login OTP
+otp,ham,"Your Swiggy verification OTP is 519283. Valid for 5 mins. Please do not share.",Transactional food-delivery OTP
+otp,ham,"Dear Customer, 604812 is the OTP for your HDFC Bank NetBanking transaction. Valid for 3 mins.",Transactional banking OTP
+otp,ham,"914620 is your one-time password for UPI registration. Do not share with anyone.",Transactional UPI OTP
+banking_alert,ham,"Your A/C XX4821 has been debited by Rs. 1,450.00 on 01-Dec-26 at Swiggy. Avl Bal: Rs. 18,320.50.",Legitimate bank debit notification
+banking_alert,ham,"NEFT credit of INR 25,000.00 received in your SBI account XXXX9102 on 01/12/2026.",Legitimate bank credit alert
+banking_alert,ham,"Your credit card ending 7741 was used for Rs. 899 at BookMyShow. Call 18002586161 if not done by you.",Legitimate card transaction alert
+banking_alert,ham,"Monthly statement for your ICICI Bank account XX1109 for Nov 2026 is ready on netbanking.",Legitimate bank statement notice
+banking_alert,ham,"Your SIP installment of Rs. 2,000 has been processed successfully for folio 982104.",Legitimate investment confirmation
+delivery,ham,"Your Flipkart order OD4291038 has been shipped and will be delivered tomorrow by 7 PM.",Legitimate e-commerce shipping update
+delivery,ham,"Out for delivery: Your Amazon package will arrive today. Share PIN 4821 with the delivery partner.",Legitimate delivery notification
+delivery,ham,"Your BlueDart shipment AWB 77492018412 was delivered at reception at 2:15 PM.",Legitimate courier delivery confirmation
+delivery,ham,"Your Zomato order from Spice Kitchen has been picked up and is on the way.",Legitimate food order status update
+delivery,ham,"Reminder: Your JioFiber technician visit is scheduled between 4 PM and 6 PM today.",Legitimate service appointment reminder
+personal,ham,"Hey, are we still meeting at the library at 4 pm to finish the ML slides?",Ordinary personal conversation
+personal,ham,"Reached home safely. Will call you after dinner.",Ordinary personal conversation
+personal,ham,"Can you send me the notes for yesterday's NLP lecture? I missed the last 20 mins.",Ordinary personal conversation
+personal,ham,"Happy birthday! Let's catch up this weekend for coffee.",Ordinary personal conversation
+personal,ham,"Mom asked me to pick up milk and bread on the way back.",Ordinary personal conversation
+promotional,spam,"FLASH SALE! Flat 60% OFF on all winter wear today only! Shop now at https://fashion-deals.example/sale",Unsolicited commercial promotional SMS with link
+promotional,spam,"Exclusive Airtel Recharge Offer: Get unlimited 5G data + 2GB bonus! Recharge at https://airtel-promo.example/pack",Unsolicited telecom promotional offer
+promotional,spam,"Weekend Bonanza! Buy 1 Get 1 Free on pizza orders today! Use code BOGO50 at https://pizza-offer.example",Unsolicited promotional discount blast
+promotional,spam,"Pre-approved personal loan up to Rs. 5,00,000 at 0% processing fee! Apply now: https://fastloan.example/apply",Unsolicited financial promotional spam
+promotional,spam,"Upgrade to VIP membership for just Rs. 99/month and get free OTT subscriptions! Visit https://vip-club.example",Unsolicited subscription promotion
+cashback,spam,"Congrats! Get Rs. 250 instant cashback on your next UPI recharge via PayApp! Tap https://payapp.example/cb250",Unsolicited cashback promotional SMS
+cashback,spam,"Super Deal: Recharge for Rs. 299 and win Rs. 150 assured cashback in your wallet! Offer ends tonight: https://cb-offer.example",Unsolicited cashback recharge offer
+cashback,spam,"Good News! Earn up to Rs. 500 cashback on electricity bill payment today. Pay now https://billcb.example/500",Unsolicited utility cashback promo
+cashback,spam,"Hurry! Claim your Rs. 100 wallet cashback voucher before midnight at https://reward-cb.example/claim",Unsolicited cashback voucher promotion
+cashback,spam,"Special Cashback Alert! Get 20% cashback up to Rs. 400 on prepaid recharge now: https://topup-cb.example",Unsolicited prepaid cashback promo
+lottery,spam,"CONGRATULATIONS! Your mobile number won Rs. 25,00,000 in the Lucky Draw! Call 09876543210 immediately to claim.",Lottery prize scam
+lottery,spam,"You have been selected as our weekly winner of a brand new iPhone 16! Text CLAIM to 56789 or call 0800112233.",Prize draw scam
+lottery,spam,"URGENT NOTICE: You won £5,000 guaranteed cash prize! Send your name and bank details to claim before 6 PM.",Lottery cash scam
+lottery,spam,"Lucky Winner! Your SIM card won Rs. 10 Lakh reward. Contact +91-9988776655 now to collect your prize.",SIM lottery scam
+lottery,spam,"Final Call! Your unclaimed prize of $1,000 expires today. Dial 09061701461 right now!",Urgent prize claim scam
+phishing,spam,"ALERT: Your SBI KYC has expired and your account will be blocked in 2 hours. Update immediately at http://sbi-kyc-fix.example",Banking KYC phishing scam
+phishing,spam,"Your bank account has been suspended due to suspicious activity. Verify PAN and OTP now: http://verify-acct.example",Account suspension phishing link
+phishing,spam,"India Post: Your parcel could not be delivered due to incomplete address. Update details at http://post-track-fee.example",Delivery fee phishing scam
+phishing,spam,"Income Tax Refund of Rs. 14,820 approved! Click http://tax-refund-claim.example to verify your debit card.",Tax refund phishing scam
+phishing,spam,"Netflix: Your last payment failed. Update card details within 24 hours to avoid suspension: http://nf-billing.example",Subscription billing phishing scam

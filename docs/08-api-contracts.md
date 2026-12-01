@@ -1,62 +1,58 @@
 # 08. REST API Contracts & Endpoint Specifications
 
-> **Document Status:** `PROPOSED` Baseline  
+> **Document Status:** `VERIFIED` (Tested via `tests/api/test_routes.py`)  
 > **Project ID:** NLP-04  
 > **Product Working Title:** SMS Shield  
-> **Lead Author:** M4 (Backend Developer)  
-> **Reviewers:** M5 (Frontend), M3 (ML), M1 (Lead)
+> **Implementation Files:** `app.py`, `src/api/routes.py`, `src/api/validators.py`, `src/api/model_service.py`
 
 ---
 
 ## 1. General API Conventions
 
 - **Base URL:** `http://127.0.0.1:5000` (Local Development)
-- **Content-Type:** `application/json` (unless handling file uploads via `multipart/form-data`)
-- **Status Field:** All JSON responses include a top-level `"status"` field (`"success"` or `"error"`).
+- **Content-Type:** `application/json` (or `multipart/form-data` for `/api/bulk-predict`)
 - **HTTP Status Codes:**
   - `200 OK`: Request succeeded.
-  - `400 Bad Request`: Validation failure, empty text, or malformed JSON.
-  - `413 Payload Too Large`: Uploaded file exceeds maximum allowed size (5 MB).
+  - `400 Bad Request`: Validation failure, missing/empty message, or unreadable CSV.
+  - `404 Not Found`: Expired or unknown download file ID.
+  - `413 Payload Too Large`: Uploaded file exceeds 5 MB limit.
   - `415 Unsupported Media Type`: Non-CSV file uploaded.
-  - `500 Internal Server Error`: Unhandled server exception.
+  - `500 Internal Server Error`: Unexpected server error.
+  - `503 Service Unavailable`: Model artifact or dataset is unavailable.
 
 ---
 
 ## 2. Endpoint Specifications
 
 ### 2.1 Web Interface Root: `GET /`
-- **Purpose:** Serves the main Single-Page Application (HTML dashboard).
-- **HTTP Method:** `GET`
-- **Headers:** `Accept: text/html`
-- **Response Format:** Rendered HTML5 template (`templates/index.html`).
-- **Status Codes:**
-  - `200 OK`
+- **Purpose:** Renders the Jinja2 Single-Page Dashboard (`templates/index.html`) linking `/static/css/style.css` and `/static/js/app.js`.
+- **Status Codes:** `200 OK`
 
 ---
 
 ### 2.2 Health Check: `GET /api/health`
-- **Purpose:** Verifies that the Flask web server is active and the machine learning model is loaded in memory.
-- **HTTP Method:** `GET`
-- **Request Headers:** None
-- **Response Body (`200 OK`):**
+- **Purpose:** Reports server availability and whether `models/spam_pipeline.joblib` is loaded in memory.
+- **Success Response (`200 OK`):**
   ```json
   {
-    "status": "success",
-    "data": {
-      "service": "SMS Shield API",
-      "model_loaded": true,
-      "model_name": "MultinomialNB",
-      "version": "1.0.0"
-    }
+    "status": "ok",
+    "service": "SMS Shield API",
+    "model_loaded": true,
+    "model_name": "Logistic Regression (Balanced, C=1.0)",
+    "version": "1.0.0"
   }
   ```
 - **Error Response (`503 Service Unavailable`):**
   ```json
   {
     "status": "error",
+    "service": "SMS Shield API",
+    "model_loaded": false,
+    "model_name": null,
+    "version": "1.0.0",
     "error": {
       "code": "MODEL_NOT_LOADED",
-      "message": "Model artifact is missing or failed to initialize."
+      "message": "Saved pipeline artifact not found: ..."
     }
   }
   ```
@@ -64,185 +60,116 @@
 ---
 
 ### 2.3 Single SMS Prediction: `POST /api/predict`
-- **Purpose:** Classifies a single SMS text message as `HAM` or `SPAM`.
-- **HTTP Method:** `POST`
-- **Request Headers:** `Content-Type: application/json`
-- **Request Body Schema:**
+- **Purpose:** Cleans and classifies an individual SMS message.
+- **Request Body (`application/json`):**
   ```json
   {
-    "text": "string (Required. 1 to 1000 characters)"
+    "message": "Congratulations! You won £1000 prize! Call 08712345678"
   }
   ```
-- **Validation Rules:**
-  1. `text` key must be present in JSON payload.
-  2. `text` must be a string.
-  3. `text.strip()` must have a length $\ge 1$ and $\le 1000$.
+  *Note:* Accepts `"message"` as the canonical frontend field and retains backward compatibility for `"text"`.
+- **Validation Rules:** Must be a non-empty string with length `1..1000`.
 - **Success Response (`200 OK`):**
   ```json
   {
     "status": "success",
-    "data": {
-      "original_text": "Free entry in 2 a weekly competition to win FA Cup final tickets! Text FA to 87121",
-      "cleaned_text": "free entry <NUM> weekly competition win fa cup final tickets text fa <NUM>",
-      "label": "SPAM",
-      "confidence": 0.9842,
-      "probabilities": {
-        "ham": 0.0158,
-        "spam": 0.9842
-      }
-    }
+    "prediction": "spam",
+    "label": "SPAM",
+    "confidence": 0.9854,
+    "probabilities": {
+      "ham": 0.0146,
+      "spam": 0.9854
+    },
+    "original_text": "Congratulations! You won £1000 prize! Call 08712345678",
+    "cleaned_text": "congratulations won <curr> prize <phone>",
+    "model": "Logistic Regression (Balanced, C=1.0)"
   }
   ```
-- **Error Responses:**
-  - *Missing or empty text (`400 Bad Request`):*
-    ```json
-    {
-      "status": "error",
-      "error": {
-        "code": "VALIDATION_ERROR",
-        "message": "Field 'text' is required and must not be empty."
-      }
-    }
-    ```
-  - *Text too long (`400 Bad Request`):*
-    ```json
-    {
-      "status": "error",
-      "error": {
-        "code": "PAYLOAD_TOO_LARGE",
-        "message": "Text exceeds maximum character limit of 1,000 characters."
-      }
-    }
-    ```
+- **Error Responses:** `400 VALIDATION_ERROR`, `400 PAYLOAD_TOO_LARGE` (`> 1000` chars), `503 MODEL_NOT_LOADED`.
 
 ---
 
 ### 2.4 Bulk CSV Prediction: `POST /api/bulk-predict`
-- **Purpose:** Accepts an uploaded CSV file of SMS messages, executes batch inference, returns a summary with preview rows, and prepares a downloadable annotated file.
-- **HTTP Method:** `POST`
-- **Request Content-Type:** `multipart/form-data`
-- **Form Fields:**
-  - `file`: The `.csv` file attachment (Max size: 5 MB).
-- **Validation Rules:**
-  1. File must have `.csv` extension.
-  2. File stream must be $\le 5\text{ MB}$.
-  3. CSV must contain at least one string/text column.
-  4. CSV must contain $\ge 1$ valid data row.
+- **Purpose:** Classifies all rows of an uploaded `.csv` file in one vectorized batch pass without silently dropping invalid rows.
+- **Request (`multipart/form-data`):**
+  - `file`: `.csv` file ($\le 5\text{ MB}$).
+  - `message_column` (optional): explicit column name (matched case-insensitively). If omitted, auto-detects from `message`, `text`, `sms`, `original_text`, `v2`.
 - **Success Response (`200 OK`):**
   ```json
   {
     "status": "success",
-    "data": {
-      "filename": "customer_messages.csv",
-      "total_processed": 500,
-      "ham_count": 435,
-      "spam_count": 65,
-      "spam_percentage": 13.0,
-      "preview": [
-        {
-          "original_text": "Are you coming over for dinner?",
-          "cleaned_text": "coming dinner",
-          "predicted_label": "HAM",
-          "confidence": 0.991
-        },
-        {
-          "original_text": "URGENT! You have won £1000 prize. Call now!",
-          "cleaned_text": "urgent won <CURR> prize call",
-          "predicted_label": "SPAM",
-          "confidence": 0.978
-        }
-      ],
-      "download_url": "/api/download/bulk-e3b0c442-98fc.csv"
-    }
+    "filename": "messages.csv",
+    "message_column": "message",
+    "total_rows": 3,
+    "total_processed": 2,
+    "invalid_rows": 1,
+    "ham_count": 1,
+    "spam_count": 1,
+    "spam_percentage": 50.0,
+    "results": [
+      {
+        "row_index": 1,
+        "message": "Hey see you at 5pm",
+        "original_text": "Hey see you at 5pm",
+        "cleaned_text": "hey 5pm",
+        "prediction": "ham",
+        "label": "HAM",
+        "confidence": 0.91,
+        "probabilities": {"ham": 0.91, "spam": 0.09},
+        "model": "Logistic Regression (Balanced, C=1.0)"
+      }
+    ],
+    "preview": [],
+    "download_url": "/api/download/<32-hex-id>"
   }
   ```
-- **Error Responses:**
-  - *No file uploaded (`400 Bad Request`):*
-    ```json
-    {
-      "status": "error",
-      "error": {
-        "code": "MISSING_FILE",
-        "message": "No file part in the request. Please provide a CSV file."
-      }
-    }
-    ```
-  - *Invalid file type (`415 Unsupported Media Type`):*
-    ```json
-    {
-      "status": "error",
-      "error": {
-        "code": "INVALID_FILE_TYPE",
-        "message": "Only .csv files are supported."
-      }
-    }
-    ```
-  - *File exceeds 5 MB (`413 Payload Too Large`):*
-    ```json
-    {
-      "status": "error",
-      "error": {
-        "code": "FILE_TOO_LARGE",
-        "message": "Uploaded file exceeds the maximum limit of 5 MB."
-      }
-    }
-    ```
+- **Error Responses:** `400 VALIDATION_ERROR`, `400 INVALID_CSV`, `415 INVALID_FILE_TYPE`, `413 PAYLOAD_TOO_LARGE`, `503 MODEL_NOT_LOADED`.
 
 ---
 
 ### 2.5 Bulk Results Download: `GET /api/download/<file_id>`
-- **Purpose:** Streams the annotated CSV file generated by `/api/bulk-predict`.
-- **HTTP Method:** `GET`
-- **URL Parameter:** `file_id` (Safe sanitized string matching UUID format).
-- **Response Headers:**
-  - `Content-Type: text/csv; charset=utf-8`
-  - `Content-Disposition: attachment; filename="sms_shield_results_<timestamp>.csv"`
-- **Status Codes:**
-  - `200 OK`: File downloaded.
-  - `404 Not Found`: File ID expired or invalid.
+- **Purpose:** Downloads the sanitized annotated CSV (`utf-8-sig`) generated by `/api/bulk-predict`, with spreadsheet formula-injection protection on untrusted SMS text cells.
+- **Status Codes:** `200 OK`, `400 INVALID_FILE_ID`, `404 FILE_NOT_FOUND`.
 
 ---
 
-### 2.6 Analytics & Model Metrics: `GET /api/analytics`
-- **Purpose:** Retrieves dataset statistics and offline model evaluation metrics for dashboard rendering.
-- **HTTP Method:** `GET`
-- **Response Body (`200 OK`):**
+### 2.6 Dataset & Runtime Analytics: `GET /api/analytics`
+- **Purpose:** Returns verified training corpus analytics (used by Chart.js in the Data Observatory tab) separately from runtime user prediction counters and model evaluation metrics.
+- **Success Response (`200 OK`):**
   ```json
   {
     "status": "success",
-    "data": {
-      "corpus": {
-        "dataset_name": "SMS Spam Collection (UCI)",
-        "total_messages": 5572,
-        "ham_count": 4825,
-        "spam_count": 747,
-        "spam_percentage": 13.41,
-        "avg_ham_length": 71.02,
-        "avg_spam_length": 138.87
-      },
-      "evaluation": {
-        "model_name": "Multinomial Naive Bayes",
-        "accuracy": 0.985,
-        "precision": 0.978,
-        "recall": 0.912,
-        "f1_score": 0.944,
-        "confusion_matrix": {
-          "tn": 965,
-          "fp": 2,
-          "fn": 13,
-          "tp": 135
-        }
-      }
-    }
+    "source": "UCI SMS Spam Collection (data/raw/SMSSpamCollection)",
+    "class_distribution": {"labels": ["Ham", "Spam"], "values": [4827, 747]},
+    "frequent_terms": [{"term": "u", "count": 1119}],
+    "message_lengths": {"labels": ["0-40", "41-80", "81-120", "121-160", "161+"], "values": [1747, 1732, 747, 949, 399]},
+    "corpus": {"total_messages": 5574, "ham_count": 4827, "spam_count": 747},
+    "prediction_stats": {"total_predicted": 0, "ham_predicted": 0, "spam_predicted": 0, "spam_percentage": 0.0},
+    "evaluation": {"accuracy": 0.9874, "precision": 0.9609, "recall": 0.9389, "f1_score": 0.9498}
   }
   ```
-- **Error Response (`500 Internal Server Error`):**
+
+---
+
+### 2.7 Model Archive Details: `GET /api/model-info`
+- **Purpose:** Returns model configuration and held-out test metrics from `models/metrics_summary.json` for the Model Archive tab.
+- **Success Response (`200 OK`):**
   ```json
   {
-    "status": "error",
-    "error": {
-      "code": "ANALYTICS_UNAVAILABLE",
-      "message": "Metrics could not be calculated or read."
+    "status": "success",
+    "model": "Logistic Regression (Balanced, C=1.0)",
+    "classifier_class": "LogisticRegression",
+    "vectorizer": "TfidfVectorizer(ngram_range=(1, 2), max_features=5000, vocab_size=5000)",
+    "dataset": "UCI SMS Spam Collection (5171 unique / 5574 raw)",
+    "test_split": "80% train (4136) / 20% stratified test (1035)",
+    "trained_at": "2026-12-01T11:12:16Z",
+    "pipeline_version": "1.0.0",
+    "metrics": {
+      "accuracy": 0.9874,
+      "precision": 0.9609,
+      "recall": 0.9389,
+      "f1_score": 0.9498,
+      "confusion_matrix": {"tn": 899, "fp": 5, "fn": 8, "tp": 123}
     }
   }
   ```

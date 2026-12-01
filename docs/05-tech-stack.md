@@ -26,8 +26,9 @@ SMS Shield deliberately chooses a focused, robust, and beginner-friendly technol
 | **NumPy** | Numerical Math | Array operations, matrix representations, statistical aggregations. | Underlying dependencies for Pandas and Scikit-learn. | M1 & M3 | **Mandatory** | `>= 1.24.0` |
 | **Scikit-learn** | Machine Learning | TF-IDF vectorization, Multinomial Naive Bayes, Logistic Regression, train-test splitting, metrics calculation. | `src/models/`, feature extraction, inference pipeline. | M3 | **Mandatory** | `>= 1.3.0` |
 | **Joblib** | Serialization | Efficient serialization and loading of Python objects containing large NumPy arrays and Scikit-learn models. | `models/` saving and loading in `app.py`. | M3 & M4 | **Mandatory** | `>= 1.3.0` |
-| **Python `re` (Regex)** | Text Cleaning | Pattern matching for URLs, telephone numbers, currency symbols, and non-alphanumeric noise. | `src/nlp/preprocessor.py`. | M2 | **Mandatory** | Standard Library |
-| **NLTK (Selective)** | NLP Utility | Providing curated, standard English stopword lists. | `src/nlp/preprocessor.py` (stopword set only). | M2 | **Mandatory** | `>= 3.8.1` |
+| **Python `re` & `html`** | Text Cleaning | Pattern matching for URLs, emails, phone/shortcodes, currency symbols, HTML unescaping, and negation contractions. | `src/nlp/preprocess.py`. | M2 | **Mandatory** | Standard Library |
+| **Scikit-learn Stopwords** | NLP Utility | Built-in `ENGLISH_STOP_WORDS` minus preserved negations (eliminates NLTK download dependency). | `src/nlp/preprocess.py`. | M2 | **Mandatory** | `>= 1.3.0` |
+| **Matplotlib & Seaborn** | Notebook Charts | Static EDA histograms, bar plots, and confusion matrix heatmaps. | `notebooks/*.ipynb`. | M1 & M3 | **Mandatory** | `>= 3.8.0` / `>= 0.13.0` |
 | **Flask** | Web Framework | Minimal, un-opinionated Python web server for serving HTML and JSON REST APIs. | `app.py`, `src/api/`. | M4 | **Mandatory** | `>= 3.0.0` |
 | **HTML5 / CSS3** | Presentation Tier | Clean semantic markup and responsive styling without complex UI frameworks. | `templates/`, `static/css/`. | M5 | **Mandatory** | W3C Standard |
 | **Vanilla JavaScript (ES6+)** | Frontend Logic | Event handling, asynchronous `fetch` calls, DOM updates, and Chart.js instantiation. | `static/js/app.js`. | M5 | **Mandatory** | ECMAScript 2020+ |
@@ -76,8 +77,9 @@ scikit-learn>=1.3.0
 pandas>=2.0.0
 numpy>=1.24.0
 joblib>=1.3.0
-nltk>=3.8.1
 pytest>=7.4.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
 ```
 
 Installation is performed in a clean virtual environment:

@@ -1,186 +1,72 @@
 # 07. Data Models, Schemas & Data Structures
 
-> **Document Status:** `PROPOSED` Baseline  
+> **Document Status:** `VERIFIED` against `data/raw/SMSSpamCollection` and `models/metrics_summary.json`  
 > **Project ID:** NLP-04  
-> **Product Working Title:** SMS Shield  
-> **Lead Author:** M1 (Project Lead)  
-> **Contributors:** M2, M3, M4
+> **Product Working Title:** SMS Shield
 
 ---
 
-## 1. Architectural Distinction: Storage vs. In-Memory vs. Network
+## 1. Architectural Distinction
 
-To eliminate confusion between different stages of data handling:
-1. **Dataset Schemas (Disk/CSV):** The tabular representation of text records on the filesystem.
-2. **In-Memory Data Structures (Python):** Native Python dictionaries, lists, NumPy arrays, and Pandas DataFrames manipulated at runtime.
-3. **API JSON Contracts (Network Payloads):** Serialized JSON objects transmitted over HTTP between client and server.
-4. **Persistent Storage Models:** *None.* SMS Shield uses a stateless, in-memory model without a persistent SQL/NoSQL database for the MVP.
-
----
-
-## 2. Dataset Schemas (Tabular / CSV)
-
-### 2.1 Proposed Raw Dataset Schema (`data/raw/`)
-*Reference Source:* UCI Machine Learning Repository - SMS Spam Collection (`SMSSpamCollection.txt` / CSV format).  
-*Dataset Status:* `PROPOSED / PENDING DOWNLOAD AND VERIFICATION BY M1`.
-
-The original UCI collection is traditionally formatted as a tab-separated text file without headers:
-
-| Raw Column Index | Field Name | Data Type | Permitted Values | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| Column 0 (`v1`) | `label` | String | `"ham"`, `"spam"` | Ground truth binary classification label. |
-| Column 1 (`v2`) | `text` | String | Any text | Raw SMS message body (raw, unescaped text). |
-
-*Standardization on Ingestion:*  
-When parsed by `src/analytics/engine.py` or `src/models/train.py`, columns are explicitly normalized to:
-```python
-COLUMNS = ["label", "message"]
-```
-
-### 2.2 Cleaned / Processed Dataset Schema (`data/processed/sms_cleaned.csv`)
-Generated after running `src/nlp/preprocessor.py` during offline training:
-
-| Column Name | Data Type | Nullable | Example Value | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `label` | String | No | `"spam"` | Original ground-truth label (`ham` or `spam`). |
-| `label_encoded` | Integer | No | `1` | Binary encoding (`0` for `ham`, `1` for `spam`). |
-| `original_message`| String | No | `"WINNER!! Claim £1000 prize now!"` | Untouched original message text. |
-| `cleaned_message` | String | No | `"winner claim <CURR> prize now"` | Output after lowercasing, regex cleaning, and stopword removal. |
-| `char_length` | Integer | No | `31` | Character count of the original message. |
-| `word_count` | Integer | No | `5` | Word/token count of the original message. |
+1. **Dataset Schemas (Disk):** Raw UCI TSV corpus (`data/raw/SMSSpamCollection`) and cleaned deduplicated export (`data/processed/sms_cleaned.csv`).
+2. **In-Memory Data Structures:** Pandas DataFrames, Scikit-learn CSR TF-IDF sparse matrices, and TTL-managed CSV byte cache (`src/utils/file_utils.py`).
+3. **API JSON Contracts:** Network payloads defined in [docs/08-api-contracts.md](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/docs/08-api-contracts.md).
+4. **Persistent Database Models:** *None.* No SQL/NoSQL database is used in the MVP.
 
 ---
 
-## 3. Training & Feature Extraction Representations
+## 2. Verified Raw Dataset Schema (`data/raw/SMSSpamCollection`)
 
-### 3.1 Feature Representation (TF-IDF Matrix)
-- **Object:** `scikit-learn.feature_extraction.text.TfidfVectorizer`
-- **Output:** Scipy CSR (Compressed Sparse Row) matrix of shape `(n_samples, n_features)`.
-- **Configuration (Proposed Baseline):**
-  - `ngram_range`: `(1, 2)` (extracts both unigrams like "prize" and bigrams like "claim prize").
-  - `max_features`: `3,000` to `5,000` (caps vocabulary size to prevent overfitting and memory bloat).
-  - `sublinear_tf`: `True` (applies sublinear scaling $1 + \log(\text{tf})$ to reduce the impact of very high frequency words).
-  - `stop_words`: Handled by custom preprocessor; vectorizer receives pre-filtered text.
+- **Source:** UCI Machine Learning Repository — SMS Spam Collection v.1 (`https://archive.ics.uci.edu/dataset/228/sms+spam+collection`)
+- **Format:** UTF-8 tab-separated values (`\t`) with no header row.
+- **Important Parsing Detail:** Two raw messages contain unmatched `"` characters. Parsing MUST pass `quoting=csv.QUOTE_NONE` (`quoting=3`), yielding all **5,574** rows instead of `5,572`.
+- **Verified Counts:**
+  - Total raw rows: **5,574** (`0` missing values)
+  - `ham`: **4,827** (`86.60%`), average length `71.47` chars (`14.30` words)
+  - `spam`: **747** (`13.40%`), average length `138.68` chars (`23.91` words)
+  - Exact duplicate rows: **403** (`0` label conflicts)
 
-### 3.2 Serialized Model Bundle (`models/model_pipeline.joblib`)
-The saved artifact is an `sklearn.pipeline.Pipeline` or a Python dictionary serialized via `joblib.dump()`:
-```python
-{
-    "model_name": "MultinomialNB",
-    "version": "1.0.0",
-    "trained_at": "2026-11-20T14:30:00Z",
-    "pipeline": Pipeline([
-        ("tfidf", TfidfVectorizer(...)),
-        ("classifier", MultinomialNB(alpha=0.1))
-    ]),
-    "class_labels": ["HAM", "SPAM"],
-    "metrics": {
-        "accuracy": 0.985,
-        "precision": 0.978,
-        "recall": 0.912,
-        "f1_score": 0.944
-    }
-}
-```
+| Column Index | Normalized Name | Data Type | Permitted Values |
+| :--- | :--- | :--- | :--- |
+| `0` | `label` | `str` | `"ham"`, `"spam"` |
+| `1` | `message` | `str` | Raw SMS text |
 
 ---
 
-## 4. In-Memory Runtime Data Structures
+## 3. Cleaned & Deduplicated Dataset Schema (`data/processed/sms_cleaned.csv`)
 
-### 4.1 Single Prediction Internal Object
-Returned by `src/models/predict.py`:
-```python
-@dataclass
-class PredictionResult:
-    label: str               # "HAM" or "SPAM"
-    confidence: float        # e.g., 0.964 (between 0.0 and 1.0)
-    ham_probability: float   # e.g., 0.036
-    spam_probability: float  # e.g., 0.964
-    cleaned_text: str        # Preprocessed token string
-    original_text: str       # Raw input string
-```
+Prior to the stratified 80/20 split, `403` exact duplicate `(label, message)` rows are removed to prevent train/test leakage, leaving **5,171** unique messages (`4,518` ham, `653` spam):
 
-### 4.2 Bulk CSV Batch Processing Result
-Processed in `src/utils/file_handlers.py`:
-```python
-@dataclass
-class BulkBatchResult:
-    total_records: int
-    ham_count: int
-    spam_count: int
-    spam_percentage: float
-    preview_records: list[dict] # First 10 records for UI table preview
-    temp_file_id: str           # UUID used to retrieve the download CSV
-```
-
----
-
-## 5. API Network Payloads (JSON Formats)
-
-### 5.1 Single Prediction Request (`POST /api/predict`)
-```json
-{
-  "text": "Congratulations! You have won a 1000 Walmart gift card. Go to http://scam.link to claim."
-}
-```
-
-### 5.2 Single Prediction Response
-```json
-{
-  "status": "success",
-  "data": {
-    "original_text": "Congratulations! You have won a 1000 Walmart gift card. Go to http://scam.link to claim.",
-    "cleaned_text": "congratulations won <NUM> walmart gift card go <URL> claim",
-    "label": "SPAM",
-    "confidence": 0.974,
-    "probabilities": {
-      "ham": 0.026,
-      "spam": 0.974
-    }
-  }
-}
-```
-
-### 5.3 Analytics Response (`GET /api/analytics`)
-```json
-{
-  "status": "success",
-  "data": {
-    "dataset_summary": {
-      "total_records": 5572,
-      "ham_count": 4825,
-      "spam_count": 747,
-      "spam_percentage": 13.41,
-      "avg_ham_length": 71.02,
-      "avg_spam_length": 138.87
-    },
-    "model_evaluation": {
-      "model_name": "Multinomial Naive Bayes",
-      "accuracy": 0.985,
-      "precision": 0.978,
-      "recall": 0.912,
-      "f1_score": 0.944,
-      "confusion_matrix": {
-        "true_negatives": 965,
-        "false_positives": 2,
-        "false_negatives": 13,
-        "true_positives": 135
-      }
-    }
-  }
-}
-```
-
----
-
-## 6. Bulk Export CSV Schema
-
-When the user clicks "Download Results CSV", the generated CSV has the following guaranteed column layout:
-
-| Column Header | Format | Sample Value |
+| Column Name | Data Type | Description |
 | :--- | :--- | :--- |
-| `original_message` | String | `"Hey are we still meeting today?"` |
-| `cleaned_message` | String | `"hey still meeting today"` |
-| `predicted_label` | String | `"HAM"` |
-| `confidence_score`| Float (2 decimals) | `0.99` |
-| `spam_probability`| Float (4 decimals) | `0.0078` |
+| `label` | `str` | `"ham"` or `"spam"` |
+| `label_encoded` | `int` | `0` (`ham`) or `1` (`spam`) |
+| `original_message` | `str` | Untouched original SMS text |
+| `cleaned_message` | `str` | Normalized output from `src/nlp/preprocess.py::clean_text` |
+| `char_length` | `int` | Character length of `original_message` |
+| `word_count` | `int` | Whitespace-split word count of `original_message` |
+
+---
+
+## 4. Fitted Pipeline & Metadata Artifacts (`models/`)
+
+- **`models/spam_pipeline.joblib`:** Single fitted `sklearn.pipeline.Pipeline` (`v2.0.0`) containing:
+  1. `features`: `FeatureUnion` combining `word_tfidf` (`TfidfVectorizer(preprocessor=clean_text, token_pattern=r"(?u)<[a-z]+>|\b\w\w+\b", ngram_range=(1, 2), min_df=2, max_df=0.95, max_features=5000, sublinear_tf=True)`) and `char_tfidf` (`TfidfVectorizer(preprocessor=clean_text, analyzer="char_wb", ngram_range=(3, 5), min_df=2, max_df=0.95, max_features=5000, sublinear_tf=True)`).
+  2. `classifier`: `LogisticRegression(C=1.0, class_weight="balanced", max_iter=1000, random_state=42)`
+- **`models/metrics_summary.json`:** Records `pipeline_version` (`2.0.0`), UTC `trained_at`, `selected_model`, `selection_criterion` (strict 5-fold CV `cv_mean_f1` on training data), vectorizer summary, UCI held-out test metrics (`accuracy=0.9874`, `precision=0.9609`, `recall=0.9389`, `f1_score=0.9498`, `tn=899, fp=5, fn=8, tp=123`), isolated 40-message `real_world_eval` metrics (`accuracy=0.8750`, `f1_score=0.8889`), and 6-model comparison table.
+
+---
+
+## 5. Bulk Annotated CSV Export Schema
+
+Generated by `src/utils/csv_utils.py::build_annotated_csv` with spreadsheet formula-injection neutralization (`'=` prefixing):
+
+| Column Header | Description |
+| :--- | :--- |
+| `original_message` | Input text (formula-safe) |
+| `cleaned_message` | Preprocessed token string |
+| `predicted_label` | `"HAM"`, `"SPAM"`, or `"INVALID"` |
+| `prediction` | `"ham"`, `"spam"`, or `"invalid"` |
+| `confidence_score` | Maximum class probability (`0.0`–`1.0`, blank for invalid rows) |
+| `spam_probability` | Predicted spam probability (`0.0`–`1.0`, blank for invalid rows) |
+| `status_note` | `"ok"`, truncation notice, or invalid-row reason |

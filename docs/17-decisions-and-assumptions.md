@@ -1,6 +1,6 @@
 # 17. Architecture Decisions, Assumptions & Risk Log
 
-> **Document Status:** Living Record (Initial Baseline)  
+> **Document Status:** Living Record (`VERIFIED` MVP Decisions Recorded)  
 > **Project ID:** NLP-04  
 > **Product Working Title:** SMS Shield  
 > **Custodian:** M1 (Project Lead)
@@ -17,12 +17,13 @@ These decisions have been formally approved by the team and project lead. They a
 | **DEC-02** | Web Framework | Flask (REST API + Templates) | Simple, un-opinionated, lightweight; avoids framework configuration overhead. |
 | **DEC-03** | Frontend Architecture | HTML5 + Modern CSS + Vanilla JavaScript (ES6+) | Eliminates Node.js build pipelines and npm dependencies; allows instant deployment. |
 | **DEC-04** | Client Charting Library | Chart.js (v4.4+) | Fast, responsive, canvas-based; renders easily from JSON payloads. |
-| **DEC-05** | Primary Classifier | Multinomial Naive Bayes | Industry and academic benchmark for sparse text bag-of-words/TF-IDF data. |
-| **DEC-06** | Secondary Comparison Model | Logistic Regression | Provides well-calibrated probabilities and linear feature weight interpretability. |
-| **DEC-07** | Feature Extraction | Scikit-learn `TfidfVectorizer` | High speed, small footprint, high discriminative power for short SMS texts. |
-| **DEC-08** | Model Serialization | Joblib (`models/model_pipeline.joblib`) | Standard in Python data science for persisting Scikit-learn pipelines. |
-| **DEC-09** | Testing Framework | Pytest | Clean, readable assertion syntax and fixtures. |
-| **DEC-10** | Exclusion of Heavy Tech | No React, Docker, Redis, Celery, or MongoDB | Prevents over-engineering within the 2–3 week timeline. |
+| **DEC-05** | Baseline Classifiers | `MultinomialNB` & `LogisticRegression` (Champion: `Logistic Regression (Balanced, C=1.0)`) | Selected strictly via 5-fold training `cv_mean_f1` (`0.9297`); UCI test `F1=0.9498`; 40-msg real-world `F1=0.8889`. |
+| **DEC-06** | NLP Stopwords & Normalization | Scikit-learn `ENGLISH_STOP_WORDS` minus negations + `<url>` domain/path + `<date>` + `Rs.`/`INR`→`<curr>` + OTP/`<phone>` separation | Eliminates runtime NLTK downloads while preserving negations and separating 5–6 digit OTPs from phone numbers. |
+| **DEC-07** | Feature Extraction | `FeatureUnion` of Word TF-IDF `(1, 2)` (`5,000`) + `char_wb` TF-IDF `(3, 5)` (`5,000`) | Captures both token phrases and unseen subword/URL morphology; fitted on `X_train` only. |
+| **DEC-08** | Model Serialization | Joblib (`models/spam_pipeline.joblib`) + `models/metrics_summary.json` | Single end-to-end fitted `Pipeline` prevents training/inference preprocessing drift. |
+| **DEC-09** | Testing Framework | Pytest (`41 passed, 0 warnings`) | Covers NLP edge cases, CV selection/isolation invariants, prediction handover, and Flask APIs. |
+| **DEC-10** | Exclusion of Heavy Tech | No React, Docker, Redis, Celery, NLTK runtime downloads, or MongoDB | Prevents over-engineering within the 2–3 week timeline. |
+| **DEC-11** | Deduplication & Supplemental Split | Remove 403 exact UCI duplicates before 80/20 split; append 100 disjoint supplemental rows to `X_train` only | Prevents duplicate leakage and addresses modern Indian SMS domain shift while keeping UCI test & 40-msg eval isolated. |
 
 ---
 

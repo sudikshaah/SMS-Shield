@@ -8,7 +8,7 @@ const API = {
 
 const $ = (id) => document.getElementById(id);
 const viewNames = {overview:"Overview",single:"Single scan",bulk:"Bulk analysis",analytics:"Data observatory",model:"Model archive",about:"About project"};
-let selectedFile = null, bulkRows = [], charts = {};
+let selectedFile = null, bulkRows = [], bulkDownloadUrl = null, charts = {};
 
 function showToast(message) {
   const toast = $("toast"); toast.textContent = message; toast.classList.add("show");
@@ -32,15 +32,26 @@ async function apiFetch(url, options={}) {
   const response = await fetch(url, options);
   let data;
   try { data = await response.json(); } catch { throw new Error("The server returned an unreadable response."); }
-  if (!response.ok) throw new Error(data.error || data.message || `Request failed (${response.status}).`);
+  if (!response.ok) {
+    const errObj = data && typeof data.error === "object" ? data.error : null;
+    const msg = (errObj && (errObj.message || errObj.code)) || (typeof data.error === "string" ? data.error : null) || data.message || `Request failed (${response.status}).`;
+    throw new Error(msg);
+  }
   return data;
 }
 async function checkHealth() {
   try {
-    const data = await apiFetch(API.health);
-    $("statusDot").className = "status-dot online";
-    $("statusText").textContent = "System online";
-    $("statusSub").textContent = data.version ? `API connected · ${data.version}` : "Flask API connected";
+    const response = await fetch(API.health);
+    const data = await response.json();
+    if (response.ok && data.model_loaded !== false) {
+      $("statusDot").className = "status-dot online";
+      $("statusText").textContent = "System online";
+      $("statusSub").textContent = data.model_name ? `${data.model_name} · v${data.version || "1.0"}` : "Flask API connected";
+    } else {
+      $("statusDot").className = "status-dot offline";
+      $("statusText").textContent = "Model not loaded";
+      $("statusSub").textContent = (data.error && data.error.message) || "Train or load model pipeline";
+    }
   } catch {
     $("statusDot").className = "status-dot offline";
     $("statusText").textContent = "API not connected";
@@ -48,15 +59,15 @@ async function checkHealth() {
   }
 }
 function countText(input, output, suffix) {
-  const update = () => { $(output).textContent = `${input.value.length} / 5000${suffix || ""}`; };
+  const update = () => { $(output).textContent = `${input.value.length} / 1000${suffix || ""}`; };
   input.addEventListener("input", update); update();
 }
 countText($("quickMessage"), "quickCount", "");
 countText($("singleMessage"), "singleCount", " characters");
-$("quickClear").addEventListener("click", () => {$("quickMessage").value=""; $("quickCount").textContent="0 / 5000";});
-$("singleClear").addEventListener("click", () => {$("singleMessage").value=""; $("singleCount").textContent="0 / 5000 characters"; $("singleFeedback").textContent="";});
+$("quickClear").addEventListener("click", () => {$("quickMessage").value=""; $("quickCount").textContent="0 / 1000";});
+$("singleClear").addEventListener("click", () => {$("singleMessage").value=""; $("singleCount").textContent="0 / 1000 characters"; $("singleFeedback").textContent="";});
 document.querySelectorAll("[data-sample]").forEach(b => b.addEventListener("click", () => {
-  $("singleMessage").value = b.dataset.sample; $("singleCount").textContent = `${b.dataset.sample.length} / 5000 characters`;
+  $("singleMessage").value = b.dataset.sample; $("singleCount").textContent = `${b.dataset.sample.length} / 1000 characters`;
 }));
 
 function renderResult(data) {
@@ -73,7 +84,7 @@ async function analyseMessage(source) {
   const feedback = $("singleFeedback");
   const message = input.value.trim();
   if (!message) { if(source==="quick") showToast("Enter a message first."); else feedback.textContent="Please enter an SMS message to analyse."; return; }
-  setView("single"); $("singleMessage").value = message; $("singleCount").textContent = `${message.length} / 5000 characters`;
+  setView("single"); $("singleMessage").value = message; $("singleCount").textContent = `${message.length} / 1000 characters`;
   $("singleResult").innerHTML = `<div class="result-empty"><span class="empty-orbit">…</span><h3>Analysing message</h3><p>Waiting for a response from your Flask model.</p></div>`;
   feedback.textContent = "Sending message to the prediction API…";
   $("analyseBtn").disabled = true;
@@ -92,7 +103,7 @@ $("quickScanBtn").addEventListener("click", () => analyseMessage("quick"));
 function setSelectedFile(file) {
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".csv")) {showToast("Please choose a CSV file."); return;}
-  if (file.size > 10*1024*1024) {showToast("The file is larger than 10 MB."); return;}
+  if (file.size > 5*1024*1024) {showToast("The file is larger than 5 MB."); return;}
   selectedFile=file; $("fileName").textContent=`${file.name} · ${(file.size/1024).toFixed(1)} KB`;
   $("fileDetails").hidden=false; $("bulkAnalyseBtn").disabled=false; $("bulkFeedback").textContent="";
 }
@@ -110,20 +121,25 @@ $("bulkAnalyseBtn").addEventListener("click", async()=>{
   try{
     const data=await apiFetch(API.bulk,{method:"POST",body:form});
     bulkRows=data.results||data.predictions||[];
+    bulkDownloadUrl=data.download_url||null;
     if(!Array.isArray(bulkRows))throw new Error("Bulk API must return a results or predictions array.");
-    renderBulk(bulkRows);$("bulkResultsPanel").hidden=false;$("bulkFeedback").textContent=`Completed: ${bulkRows.length} result(s) returned.`;
-  }catch(error){$("bulkFeedback").textContent=`${error.message} Check POST /api/bulk-predict.`;}
+    renderBulk(bulkRows);$("bulkResultsPanel").hidden=false;
+    const invText=data.invalid_rows?` (${data.invalid_rows} invalid row(s) flagged)`:"";
+    $("bulkFeedback").textContent=`Completed: ${data.total_processed ?? bulkRows.length} classified · ${data.spam_count ?? 0} spam, ${data.ham_count ?? 0} ham${invText}.`;
+  }catch(error){$("bulkFeedback").textContent=`${error.message}`;}
   finally{$("bulkAnalyseBtn").disabled=false;}
 });
 function renderBulk(rows){
   $("bulkTableBody").innerHTML=rows.map(row=>{
-    const pred=String(row.prediction||"").toLowerCase();const conf=Number.isFinite(Number(row.confidence))?`${(Number(row.confidence)<=1?Number(row.confidence)*100:Number(row.confidence)).toFixed(1)}%`:"—";
-    return `<tr><td>${escapeHtml(row.message||row.sms||row.text||"")}</td><td><span class="table-result ${["spam","ham"].includes(pred)?pred:""}">${escapeHtml(pred.toUpperCase()||"UNKNOWN")}</span></td><td>${conf}</td></tr>`;
+    const pred=String(row.prediction||"").toLowerCase();const conf=row.confidence!==null&&row.confidence!==undefined&&Number.isFinite(Number(row.confidence))?`${(Number(row.confidence)<=1?Number(row.confidence)*100:Number(row.confidence)).toFixed(1)}%`:"—";
+    return `<tr><td>${escapeHtml(row.message||row.sms||row.text||"")}</td><td><span class="table-result ${["spam","ham"].includes(pred)?pred:""}">${escapeHtml(pred.toUpperCase()||"INVALID")}</span></td><td>${conf}</td></tr>`;
   }).join("");
 }
+function safeCsvField(v){const s=String(v??"");return /^[=+\-@\t\r]/.test(s.trimStart())?`'${s}`:s;}
 $("exportCsvBtn").addEventListener("click",()=>{
+  if(bulkDownloadUrl){const a=document.createElement("a");a.href=bulkDownloadUrl;a.download="sms-shield-results.csv";a.click();return;}
   if(!bulkRows.length)return;
-  const rows=[["message","prediction","confidence"],...bulkRows.map(r=>[r.message||r.sms||r.text||"",r.prediction||"",r.confidence??""])];
+  const rows=[["message","prediction","confidence"],...bulkRows.map(r=>[safeCsvField(r.message||r.sms||r.text||""),safeCsvField(r.prediction||""),r.confidence??""])];
   const csv=rows.map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="sms-shield-results.csv";a.click();URL.revokeObjectURL(url);
 });

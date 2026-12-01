@@ -101,8 +101,8 @@
           <div class="panel scan-panel">
             <div class="panel-heading"><div><span class="section-kicker">QUICK CHECK</span><h3>A message on your mind?</h3></div><span class="panel-mini-icon">✳</span></div>
             <p class="panel-description">Paste the text below and let SMS Shield take a closer look.</p>
-            <textarea id="quickMessage" maxlength="5000" placeholder="Paste or type an SMS message here…"></textarea>
-            <div class="input-meta"><span id="quickCount">0 / 5000</span><button class="text-button" id="quickClear">Clear text</button></div>
+            <textarea id="quickMessage" maxlength="1000" placeholder="Paste or type an SMS message here…"></textarea>
+            <div class="input-meta"><span id="quickCount">0 / 1000</span><button class="text-button" id="quickClear">Clear text</button></div>
             <button class="btn btn-primary full-btn" id="quickScanBtn">Analyse message <span>↗</span></button>
           </div>
           <div class="panel insight-panel">
@@ -188,8 +188,8 @@
           <div class="panel form-panel">
             <div class="panel-heading"><div><h3>Message input</h3><p class="muted">Your message is sent to the local Flask API for analysis.</p></div><span class="input-tag">TEXT INPUT</span></div>
             <label class="field-label" for="singleMessage">SMS CONTENT</label>
-            <textarea id="singleMessage" class="large-textarea" maxlength="5000" placeholder="Example: Congratulations! You have won a prize. Click the link to claim…"></textarea>
-            <div class="input-meta"><span id="singleCount">0 / 5000 characters</span><button class="text-button" id="singleClear">Clear</button></div>
+            <textarea id="singleMessage" class="large-textarea" maxlength="1000" placeholder="Example: Congratulations! You have won a prize. Click the link to claim…"></textarea>
+            <div class="input-meta"><span id="singleCount">0 / 1000 characters</span><button class="text-button" id="singleClear">Clear</button></div>
             <div class="sample-row"><span>Try an example</span><button class="sample-chip" data-sample="Congratulations! You have been selected for a free reward. Click this link now to claim your prize.">Promotional message</button><button class="sample-chip" data-sample="Hey, are we still meeting at the library at 4 pm?">Everyday message</button></div>
             <button class="btn btn-primary" id="analyseBtn">Analyse message <span>↗</span></button>
             <div class="inline-feedback" id="singleFeedback" role="status"></div>
@@ -206,7 +206,7 @@
         <div class="panel bulk-panel">
           <div class="upload-zone" id="dropZone" tabindex="0" role="button" aria-label="Choose a CSV file">
             <div class="upload-icon">↑</div><h3>Drop your CSV file here</h3><p>or <label for="csvFile" class="browse-link">browse files</label></p>
-            <small>CSV format · Maximum 10 MB</small><input type="file" id="csvFile" accept=".csv,text/csv" hidden>
+            <small>CSV format · Maximum 5 MB</small><input type="file" id="csvFile" accept=".csv,text/csv" hidden>
           </div>
           <div class="file-details" id="fileDetails" hidden><span class="file-badge">CSV</span><span id="fileName"></span><button class="text-button" id="removeFile">Remove</button></div>
           <div class="bulk-controls"><div><label class="field-label" for="messageColumn">MESSAGE COLUMN</label><input id="messageColumn" class="text-input" value="message" placeholder="e.g. message or sms"></div><button class="btn btn-primary" id="bulkAnalyseBtn" disabled>Classify file <span>↗</span></button></div>
