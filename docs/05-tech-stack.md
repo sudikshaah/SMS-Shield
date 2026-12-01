@@ -69,14 +69,19 @@ SMS Shield deliberately chooses a focused, robust, and beginner-friendly technol
 
 ## 4. Environment and Dependency Management
 
-All required Python packages are pinned in `requirements.txt`:
+All required runtime Python packages are pinned in `requirements.txt` (with `gunicorn` for Linux Render deployment), while dev/notebook tools live in `requirements-dev.txt`:
 
 ```text
-flask>=3.0.0
-scikit-learn>=1.3.0
-pandas>=2.0.0
-numpy>=1.24.0
-joblib>=1.3.0
+# requirements.txt (production runtime)
+flask>=3.0.0,<4.0.0
+gunicorn>=22.0.0,<24.0.0
+scikit-learn>=1.6.0,<2.0.0
+pandas>=2.0.0,<4.0.0
+numpy>=1.24.0,<3.0.0
+joblib>=1.3.0,<2.0.0
+
+# requirements-dev.txt
+-r requirements.txt
 pytest>=7.4.0
 matplotlib>=3.8.0
 seaborn>=0.13.0

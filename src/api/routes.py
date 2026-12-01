@@ -6,6 +6,7 @@ import io
 import re
 import uuid
 
+import pandas as pd
 from flask import Blueprint, current_app, jsonify, render_template, request, send_file, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -34,6 +35,11 @@ _FILE_ID_RE = re.compile(r"^[a-f0-9]{32}$")
 @api_bp.get("/")
 def home():
     return render_template("index.html")
+
+
+@api_bp.get("/favicon.ico")
+def favicon():
+    return ("", 204)
 
 
 @api_bp.get("/api/health")
@@ -125,7 +131,7 @@ def bulk_predict():
     # Preserve every row index instead of silently dropping empty/invalid rows.
     raw_rows: list[object] = []
     for val in frame[column].tolist():
-        if val is None or (isinstance(val, float) and str(val) == "nan"):
+        if pd.isna(val):
             raw_rows.append("")
         elif isinstance(val, str):
             raw_rows.append(val[:MAX_TEXT_LENGTH] if len(val) > MAX_TEXT_LENGTH else val)

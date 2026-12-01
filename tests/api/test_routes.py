@@ -10,6 +10,20 @@ def test_home_renders_html():
     response = client.get("/")
     assert response.status_code == 200
     assert b"SMS Shield" in response.data
+    assert response.headers.get("X-Content-Type-Options") == "nosniff"
+    assert response.headers.get("X-Frame-Options") == "SAMEORIGIN"
+    assert client.get("/favicon.ico").status_code == 204
+
+
+def test_download_cache_eviction():
+    from src.utils import file_utils
+
+    file_utils._DOWNLOADS.clear()
+    for i in range(file_utils._MAX_ENTRIES + 5):
+        file_utils.save_download(f"id_{i:02d}", b"col\nval\n", f"f{i}.csv")
+    assert len(file_utils._DOWNLOADS) == file_utils._MAX_ENTRIES
+    assert file_utils.get_download("id_00") is None
+    assert file_utils.get_download(f"id_{file_utils._MAX_ENTRIES + 4:02d}") is not None
 
 
 def test_health_without_model_is_503(monkeypatch):

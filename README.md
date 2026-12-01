@@ -193,9 +193,14 @@ AI-proj-3rd-sem/
      ```
 
 3. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
+   - *Production / Runtime only:*
+     ```bash
+     pip install -r requirements.txt
+     ```
+   - *Development (includes Pytest, Matplotlib, Seaborn):*
+     ```bash
+     pip install -r requirements-dev.txt
+     ```
 
 4. **Train the ML model (if `models/spam_pipeline.joblib` is not present):**
    ```bash
@@ -212,6 +217,12 @@ AI-proj-3rd-sem/
    python app.py
    ```
    Open your browser and navigate to `http://127.0.0.1:5000/` (do not open `templates/index.html` directly via `file://`, because Flask resolves Jinja2 `url_for('static', ...)` asset URLs).
+
+### 8.3 Render Cloud Deployment
+- Render Blueprint included: [render.yaml](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/render.yaml), [Procfile](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/Procfile), and [.python-version](file:///c:/Users/Admin/Desktop/AI-proj-3rd-sem/.python-version).
+- **Build Command:** `pip install -r requirements.txt && python -m src.models.train`
+- **Start Command:** `gunicorn app:app --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT`
+- **Health Check Path:** `/api/health`
 
 ---
 

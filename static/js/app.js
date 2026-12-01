@@ -125,12 +125,14 @@ $("bulkAnalyseBtn").addEventListener("click", async()=>{
     if(!Array.isArray(bulkRows))throw new Error("Bulk API must return a results or predictions array.");
     renderBulk(bulkRows);$("bulkResultsPanel").hidden=false;
     const invText=data.invalid_rows?` (${data.invalid_rows} invalid row(s) flagged)`:"";
-    $("bulkFeedback").textContent=`Completed: ${data.total_processed ?? bulkRows.length} classified · ${data.spam_count ?? 0} spam, ${data.ham_count ?? 0} ham${invText}.`;
+    const previewNote=bulkRows.length>200?` Showing first 200 rows in table; use Export CSV for all ${bulkRows.length}.`:"";
+    $("bulkFeedback").textContent=`Completed: ${data.total_processed ?? bulkRows.length} classified · ${data.spam_count ?? 0} spam, ${data.ham_count ?? 0} ham${invText}.${previewNote}`;
   }catch(error){$("bulkFeedback").textContent=`${error.message}`;}
   finally{$("bulkAnalyseBtn").disabled=false;}
 });
 function renderBulk(rows){
-  $("bulkTableBody").innerHTML=rows.map(row=>{
+  const displayRows=rows.slice(0,200);
+  $("bulkTableBody").innerHTML=displayRows.map(row=>{
     const pred=String(row.prediction||"").toLowerCase();const conf=row.confidence!==null&&row.confidence!==undefined&&Number.isFinite(Number(row.confidence))?`${(Number(row.confidence)<=1?Number(row.confidence)*100:Number(row.confidence)).toFixed(1)}%`:"—";
     return `<tr><td>${escapeHtml(row.message||row.sms||row.text||"")}</td><td><span class="table-result ${["spam","ham"].includes(pred)?pred:""}">${escapeHtml(pred.toUpperCase()||"INVALID")}</span></td><td>${conf}</td></tr>`;
   }).join("");

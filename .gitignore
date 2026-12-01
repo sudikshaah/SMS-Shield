@@ -12,15 +12,20 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Machine Learning & Data Artifacts
-data/raw/*
-!data/raw/.gitkeep
+# Transient & Large Data Artifacts
+data/raw/*.zip
 data/processed/*
 !data/processed/.gitkeep
 data/temp_bulk/*
 !data/temp_bulk/.gitkeep
-models/*.joblib
+
+# Keep raw UCI dataset & trained pipeline reproducible for Render builds
+!data/raw/.gitkeep
+!data/raw/SMSSpamCollection
+!data/raw/readme
 !models/.gitkeep
+!models/spam_pipeline.joblib
+!models/metrics_summary.json
 
 # IDEs & System Files
 .vscode/
